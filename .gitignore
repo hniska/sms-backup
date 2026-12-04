@@ -1,0 +1,27 @@
+# Build output and caches
+.gradle/
+.kotlin/
+build/
+*.apk
+*.aab
+*.hprof
+
+# Machine-specific settings (SDK path, gcloud account)
+local.properties
+mise.local.toml
+
+# Signing keys and credentials: never commit these
+*.jks
+*.keystore
+*.p12
+*.pem
+keystore.properties
+client_secret*.json
+google-services.json
+.env
+.env.*
+
+# IDE and OS files
+.idea/
+*.iml
+.DS_Store
