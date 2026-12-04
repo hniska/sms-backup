@@ -1,146 +1,112 @@
+<div align="center">
+
 # SMS Backup
 
-A small Android app for personal use. It does two things:
+**Your text messages in Gmail. Your phone calls in your calendar.**
 
-1. It copies SMS and MMS to a label in Gmail (default label: `SMS`).
-2. It writes each phone call as an event in a calendar.
+A small Android app that copies SMS and MMS to a Gmail label and writes each phone call as a calendar event.
+It only makes a copy. Nothing goes to other servers.
 
-The app does not restore messages. It does not send email. You install it yourself (it is not on Google Play).
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![Android 10+](https://img.shields.io/badge/Android-10%2B-3DDC84?logo=android&logoColor=white)](docs/setup.md)
+[![Kotlin](https://img.shields.io/badge/Kotlin-2.3-7F52FF?logo=kotlin&logoColor=white)](gradle/libs.versions.toml)
 
-## How it works
+[Features](#features) · [Getting started](#getting-started) · [Privacy](#privacy) · [Documentation](#documentation) · [Development](#development)
 
-- The app reads the SMS, MMS and call log databases on the phone.
-- For Gmail, it uses the Gmail API (`users.messages.insert`). Each message becomes one email. All messages with one person (or one group) are in one Gmail thread. The email date is the date of the SMS.
-- The messages do not go to the inbox. They have only the label. They are not "unread".
-- For calls, it writes events to a calendar on the phone. Android syncs that calendar to Google Calendar.
-- The first backup copies all old messages and calls. After that, the app copies only new items.
-- The backup starts:
-  - about 30 seconds after a new SMS, MMS or call (setting **Back up new items at once**),
-  - at a regular interval: every 15 minutes, every hour (default), every 6 hours, once a day, or off (setting **Regular backup**),
-  - when you push **Back up now**.
-- With **Only on Wi-Fi**, automatic backups wait for Wi-Fi. **Back up now** always runs.
-- The app remembers the last item that it copied. If a backup stops (no network, Gmail limit), the next backup continues from that item. You do not get duplicates.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/home-dark.png">
+  <img src="docs/images/home-light.png" alt="Main screen: backup status with totals and the Back up now button" width="270">
+</picture>
+&nbsp;&nbsp;
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/settings-dark.png">
+  <img src="docs/images/settings-light.png" alt="Settings: calendar for calls, schedule and Wi-Fi options" width="270">
+</picture>
 
-## Setup
+</div>
 
-### 1. Google Cloud (one time)
+## Why
 
-Do these steps with an administrator account of your Google Workspace, or with a user that can make projects.
+[SMS Backup+](https://github.com/jberkel/sms-backup-plus) showed that Gmail is a good archive for text messages: you can search them, and they stay when you change phones. This app keeps only two features of it, backup of messages to Gmail and of calls to a calendar, and makes them again with current Android and Google APIs.
 
-1. Go to <https://console.cloud.google.com/> and make a new project, for example `sms-backup`.
-2. Go to **APIs & Services → Library**. Find **Gmail API** and push **Enable**.
-3. Go to **Google Auth Platform → Branding** (old name: **OAuth consent screen**).
-   - Set **User type** to **Internal**. With "Internal", Google does not need to verify the app. Only users in your Workspace can use it.
-   - Write an app name, for example `SMS Backup`, and your email.
-4. Go to **Data Access** (scopes). Add these scopes:
-   - `https://www.googleapis.com/auth/gmail.insert`
-   - `https://www.googleapis.com/auth/gmail.labels`
-   - `https://www.googleapis.com/auth/userinfo.email`
-5. Go to **Clients → Create client**. Select **Android**.
-   - Package name: `se.niska.smsbackup`
-   - SHA-1 certificate fingerprint: the SHA-1 of the key that signs the APK (see step 2).
-   - You do not need a client ID in the app. Google finds the client from the package name and the SHA-1.
+## Features
 
-If you sign with more than one key (debug and release), make one Android client for each SHA-1.
+- **SMS and MMS in Gmail.** Each message becomes an email with the date of the message. Pictures and videos are attachments. All messages with one person or group are in one Gmail thread.
+- **Calls in your calendar.** Each call becomes an event: *Incoming call: Anna*, with the start time, the duration and the number.
+- **Out of your inbox.** Messages get only a label (default `SMS`). They do not go to the inbox and are not unread.
+- **Automatic.** A backup starts some seconds after a new SMS or call, and at an interval that you select. You can limit it to Wi-Fi.
+- **Safe to stop.** If the backup stops (no network, Gmail limit, phone restart), the next backup continues at the same item. You get no gaps and no duplicates.
+- **Small permissions.** The Gmail access lets the app add messages and labels only. The app cannot read your mail.
 
-### 2. Get the SHA-1 of the signing key
+## Getting started
 
-Debug key (made by the Android tools):
+You need:
 
-```sh
-mise exec -- keytool -list -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey | grep SHA1
+- An Android 10 (or newer) phone with Google Play services.
+- A Google account. The setup is tested with a **Google Workspace** account and an "Internal" OAuth app.
+- A computer with the Android SDK and [mise](https://mise.jdx.dev/) (it installs Java 21).
+
+The app is not on Google Play. You build it and install it on your own phone.
+
+1. **Set up Google Cloud** one time: enable the Gmail API and make an Android OAuth client. See [docs/setup.md](docs/setup.md#1-google-cloud).
+2. **Build and install** with the phone connected (USB or wireless debugging):
+
+   ```sh
+   git clone https://github.com/hniska/sms-backup.git
+   cd sms-backup
+   mise install
+   ./gradlew installDebug
+   ```
+
+3. **In the app**, do the steps in the setup list: give the permissions, connect your Google account and select a calendar. Then push **Back up now**.
+
+The first backup copies all messages and calls that are on the phone. Gmail accepts about 2 messages each second, so 15 000 SMS take about 2 hours. You can close the app while it runs.
+
+## What you get
+
+In Gmail, under the label `SMS`:
+
+```text
+From:    Anna Berg <+46701234567@sms.invalid>
+To:      you@example.com
+Subject: SMS with Anna Berg
+Date:    Tue, 14 Nov 2023 23:13:20 +0100
+
+Hej! Ska vi ses på fredag?
 ```
 
-Your own release key (make it one time, and keep it safe):
+In the calendar that you select:
 
-```sh
-mise exec -- keytool -genkeypair -v -keystore ~/keys/smsbackup.jks -alias smsbackup -keyalg RSA -keysize 4096 -validity 10000
-mise exec -- keytool -list -v -keystore ~/keys/smsbackup.jks -alias smsbackup | grep SHA1
+```text
+Incoming call: Anna Berg        14:05–14:07
+Number: +46701234567
+Type: Incoming call
+Duration: 2:05
 ```
 
-### 3. Build and install
+## Privacy
 
-You need Java 21 (from `mise.toml`) and the Android SDK.
+- The app reads SMS, MMS, the call log and contact names on the phone.
+- It sends the messages, with the contact names, only to **your own Gmail**, through the Gmail API. Calls go to a calendar on the phone, and Android syncs that calendar to your Google account.
+- It has no server, no analytics and no advertising.
+- Google Play services keeps the sign-in. The app keeps only its settings and its backup position, and Android backup does not copy them.
 
-```sh
-mise install
-./gradlew assembleDebug                 # debug APK
-./gradlew installDebug                  # install on the connected phone
-```
+## Documentation
 
-Release APK (signed with your own key):
-
-```sh
-export SMSBACKUP_KEYSTORE=~/keys/smsbackup.jks
-export SMSBACKUP_KEYSTORE_PASSWORD=...
-export SMSBACKUP_KEY_ALIAS=smsbackup
-export SMSBACKUP_KEY_PASSWORD=...
-./gradlew assembleRelease
-adb install -r app/build/outputs/apk/release/app-release.apk
-```
-
-Do not put the keystore or the passwords in the repository.
-
-### 4. In the app
-
-1. Push **Give permissions** and allow all.
-2. Push **Allow background work**. Some phones (for example Samsung and Xiaomi) stop background work. Then the backup does not start by itself. On these phones, also look in the battery settings of the phone.
-3. Push **Connect Google account**. Select your Workspace account and allow the access. The app then makes the Gmail label.
-4. Select a calendar for the calls. Tip: make a new calendar `Calls` in Google Calendar first. Then the calls are not in your work calendar. If you do not see the calendar, open Google Calendar on the phone and make sure that the calendar syncs.
-5. Push **Back up now**. The first backup takes a long time: Gmail accepts about 2 messages each second from one mailbox (measured), so 15 000 SMS take about 2 hours. You see a notification with the progress while it runs. You can close the app.
-
-## Email format
-
-| Field | Value |
+| Guide | Content |
 |---|---|
-| Subject | `SMS with <name>` (same for SMS and MMS, so that they are in one thread) |
-| From / To | The contact as `Name <+46701234567@sms.invalid>` and your own address |
-| Date | Date of the SMS |
-| Body | Text of the message. MMS pictures and videos are attachments. |
-| `X-SmsBackup-*` headers | Type, id, number, direction and date (for a restore tool in the future) |
-
-MMS attachments larger than 20 MB in total are not copied. The email then has a note about the missing attachment.
-
-## Calendar format
-
-- Title: `Incoming call: Anna`, `Outgoing call: Anna`, `Missed call: Anna`, `Rejected call: …`, `Voicemail: …`
-- Start: the start of the call. End: start plus duration. Calls with no duration get 1 minute.
-- Description: number, type and duration.
-- Blocked calls are not added.
-- The event shows as "free", not "busy".
-
-## Limits
-
-- RCS chat messages (Google Messages "chat") are not in the SMS database. The app cannot copy them.
-- The phone keeps only some of the old calls (often 500–1000). The first backup can copy only these.
-- If you delete a Gmail thread, new messages for that person start a new thread.
-- **Reset** copies everything again. Items that are already in Gmail or in the calendar will be there two times.
-- On a new phone, install the app again and push **Reset** if the app shows "database was reset". The app does not copy its state with Android backup.
+| [Setup](docs/setup.md) | Google Cloud, signing keys, build, install and first start |
+| [How it works](docs/how-it-works.md) | Email and calendar format, schedule, limits and troubleshooting |
+| [Development](docs/development.md) | Tests, emulator scripts and code map |
 
 ## Development
 
 ```sh
-./gradlew testDebugUnitTest          # JVM tests (MIME, Gmail client, sync engine, rules)
-scripts/e2e-emulator.sh              # with a running emulator: sends SMS and a call, then runs device tests
+./gradlew testDebugUnitTest      # JVM tests
+scripts/e2e-emulator.sh          # device tests on a running emulator
 ```
 
-The device tests use the real SMS, call log and calendar databases of the emulator, and a fake Gmail.
-
-Do not run `connectedDebugAndroidTest` on your phone. After the tests, Gradle removes the app, and this deletes the settings and the backup progress. The script runs only on an emulator. If a phone is also connected, it selects the emulator with `ANDROID_SERIAL`. A test with the real Gmail needs your OAuth client, so do it by hand on the phone.
-
-Code map:
-
-| Path | Content |
-|---|---|
-| `sync/SyncEngine.kt` | Main logic: cursors, order, errors. No Android code. |
-| `mime/` | Makes the RFC 822 email from an SMS/MMS |
-| `gmail/GmailClient.kt` | Gmail REST calls (labels, insert) |
-| `source/` | Readers for SMS, MMS, call log and contacts |
-| `calendar/` | Call → event, and write to the calendar |
-| `auth/GoogleAuth.kt` | Google sign-in and access tokens |
-| `sync/Scheduler.kt`, `sync/SyncWorker.kt` | When the backup runs (WorkManager) |
-| `data/AppStore.kt` | Settings and state (DataStore) |
-| `ui/` | The one screen of the app |
+See [docs/development.md](docs/development.md) before you run device tests: they remove the app from the device.
 
 ## License
 

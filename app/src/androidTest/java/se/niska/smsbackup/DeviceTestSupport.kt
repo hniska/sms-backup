@@ -11,8 +11,12 @@ import se.niska.smsbackup.sync.Stream
 import se.niska.smsbackup.sync.SyncStore
 
 /** A local (not synced) calendar, created as a sync adapter. Delete it with [delete]. */
-class LocalTestCalendar(private val resolver: ContentResolver) {
-    private val account = Account("smsbackup-test", CalendarContract.ACCOUNT_TYPE_LOCAL)
+class LocalTestCalendar(
+    private val resolver: ContentResolver,
+    accountName: String = "smsbackup-test",
+    displayName: String = "SMS Backup test",
+) {
+    private val account = Account(accountName, CalendarContract.ACCOUNT_TYPE_LOCAL)
 
     private fun asSyncAdapter(uri: Uri): Uri = uri.buildUpon()
         .appendQueryParameter(CalendarContract.CALLER_IS_SYNCADAPTER, "true")
@@ -25,8 +29,8 @@ class LocalTestCalendar(private val resolver: ContentResolver) {
         ContentValues().apply {
             put(CalendarContract.Calendars.ACCOUNT_NAME, account.name)
             put(CalendarContract.Calendars.ACCOUNT_TYPE, account.type)
-            put(CalendarContract.Calendars.NAME, "SMS Backup test")
-            put(CalendarContract.Calendars.CALENDAR_DISPLAY_NAME, "SMS Backup test")
+            put(CalendarContract.Calendars.NAME, displayName)
+            put(CalendarContract.Calendars.CALENDAR_DISPLAY_NAME, displayName)
             put(CalendarContract.Calendars.CALENDAR_ACCESS_LEVEL, CalendarContract.Calendars.CAL_ACCESS_OWNER)
             put(CalendarContract.Calendars.OWNER_ACCOUNT, account.name)
             put(CalendarContract.Calendars.VISIBLE, 1)
